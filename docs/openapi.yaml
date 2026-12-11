@@ -5,7 +5,68 @@ info:
   description: API REST de gerenciamento de pedidos de marketplace.
   version: 2.0.0
 
-paths: {}
+paths:
+  /saude:
+    get:
+      summary: Verifica a saúde da API
+      tags:
+        - Saúde
+      responses:
+        '200':
+          description: API funcionando corretamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+  /pedidos:
+    post:
+      summary: Criar um novo pedido
+      tags:
+        - Pedidos
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - itens
+              properties:
+                itens:
+                  type: array
+                  minItems: 1
+                  description: Produtos e quantidades do pedido.
+                  items:
+                    type: object
+                    required:
+                      - produtoId
+                      - quantidade
+                    properties:
+                      produtoId:
+                        type: integer
+                        example: 1
+                      quantidade:
+                        type: integer
+                        example: 2
+                cupons:
+                  type: array
+                  maxItems: 2
+                  items:
+                    type: string
+                    example: DESCONTO10
+      responses:
+        '201':
+          description: Pedido criado com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoFinanceiro'
 
 components:
   securitySchemes:
@@ -13,3 +74,68 @@ components:
       type: http
       scheme: bearer
 
+
+  schemas:
+    RepasseVendedor:
+      type: object
+      properties:
+        vendedor:
+          type: string
+          example: Loja Central
+        vendedorCnpj:
+          type: string
+          example: "12345678000199"
+        bruto:
+          type: number
+          example: 100.00
+        comissao:
+          type: number
+          example: 10.00
+        repasse:
+          type: number
+          example: 90.00
+
+    PedidoFinanceiro:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        status:
+          type: string
+          enum:
+            - aberto
+            - confirmado
+          example: aberto
+        subtotal:
+          type: number
+          example: 200.00
+        descontos:
+          type: number
+          example: 20.00
+        frete:
+          type: number
+          example: 15.00
+        tributos:
+          type: number
+          example: 12.00
+        total:
+          type: number
+          example: 195.00
+        comissao:
+          type: number
+          example: 10.00
+        repasses:
+          type: array
+          items:
+            $ref: '#/components/schemas/RepasseVendedor'
+
+    PedidoCancelamento:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        status:
+          type: string
+          example: cancelado
