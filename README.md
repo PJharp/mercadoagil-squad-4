@@ -484,6 +484,7 @@ Os testes cobrem, entre outros: cadastros e validações, pedidos e itens, cupon
 | [data/schema.sql](data/schema.sql) | Estrutura do banco |
 | [docs/der-mercadoagil.png](docs/der-mercadoagil.png) | Diagrama Entidade-Relacionamento do M2 |
 | [docs/der-mercadoagil.dbml](docs/der-mercadoagil.dbml) | Código-fonte editável do DER |
+| [Decisões do banco de dados](docs/decisoes-banco.md) | Normalização, histórico de preços, persistência e justificativa da escolha do PostgreSQL. |
 
 ### Links no GitHub
 
