@@ -106,7 +106,7 @@ Foram desenvolvidos:
 - Nove migrations reversíveis, com métodos `up` e `down`.
 - Nove models correspondentes às tabelas.
 - Associações entre os models.
-- Seis seeders contendo 27 registros iniciais.
+- Seis seeders contendo 29 registros iniciais, alinhados aos dados originais do projeto e às regras de negócio.
 - Proteção das senhas utilizando bcrypt.
 - Restrições de integridade no banco.
 - Testes de conexão, associações, reversibilidade e integridade.
@@ -122,3 +122,21 @@ A implementação foi testada no PGlite local, incluindo a criação e reversão
 Após a integração com a branch main, os 242 testes gerais do projeto foram executados com sucesso, sem falhas.
 
 A validação no PostgreSQL do Render e a integração completa dos endpoints com a camada de persistência constituem etapas adicionais de integração do projeto.
+
+Após a revisão dos seeders, as cinco categorias foram alinhadas ao arquivo
+`src/config/regras.js`, e os clientes, vendedores, produtos e cupons foram
+adequados aos dados originais de `src/data/seed.js`.
+
+O pedido de referência foi validado utilizando os dados do banco e o
+`pedidoService.js`, obtendo o total de R$ 193,00, tributos de R$ 14,40,
+comissão de R$ 21,60 e repasses de R$ 110,40 e R$ 68,00.
+
+Os 278 testes gerais do projeto foram aprovados após as correções.
+
+A validação foi realizada em um banco PGlite isolado, na porta 5545,
+preservando o banco anterior.
+
+Bancos que já receberam os seeders antigos não são atualizados
+automaticamente. Recomenda-se criar um novo banco local para utilizar
+os dados corrigidos, preservando os registros anteriores.
+Não execute os métodos down corrigidos sobre os dados antigos.

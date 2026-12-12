@@ -4,12 +4,12 @@ const bcrypt = require('bcrypt');
 
 module.exports = {
   async up(queryInterface) {
-  if (process.env.NODE_ENV === 'production' ||
-      process.env.DB_LOCAL !== 'pglite') {
-    throw new Error('Seeder de usuarios permitido apenas no ambiente local PGlite');
-  }
+    if (process.env.NODE_ENV === 'production' ||
+        process.env.DB_LOCAL !== 'pglite') {
+      throw new Error('Seeder de usuarios permitido apenas no ambiente local PGlite');
+    }
 
-  const senhaHash = await bcrypt.hash('MercadoAgil@123', 10);
+    const senhaHash = await bcrypt.hash('MercadoAgil@123', 10);
 
     await queryInterface.bulkInsert('usuarios', [
       {
@@ -18,32 +18,32 @@ module.exports = {
         papel: 'admin',
       },
       {
-        email: 'cliente1@mercadoagil.example',
+        email: 'maria.santos@example.com',
         senha: senhaHash,
         papel: 'cliente',
       },
       {
-        email: 'cliente2@mercadoagil.example',
+        email: 'joao.lima@example.com',
         senha: senhaHash,
         papel: 'cliente',
       },
       {
-        email: 'cliente3@mercadoagil.example',
+        email: 'ana.costa@example.com',
         senha: senhaHash,
         papel: 'cliente',
       },
       {
-        email: 'vendedor1@mercadoagil.example',
+        email: 'contato@techbahia.example.com',
         senha: senhaHash,
         papel: 'vendedor',
       },
       {
-        email: 'vendedor2@mercadoagil.example',
+        email: 'contato@livrariasol.example.com',
         senha: senhaHash,
         papel: 'vendedor',
       },
       {
-        email: 'vendedor3@mercadoagil.example',
+        email: 'contato@casaverde.example.com',
         senha: senhaHash,
         papel: 'vendedor',
       },
@@ -55,12 +55,12 @@ module.exports = {
       email: {
         [Sequelize.Op.in]: [
           'admin@mercadoagil.example',
-          'cliente1@mercadoagil.example',
-          'cliente2@mercadoagil.example',
-          'cliente3@mercadoagil.example',
-          'vendedor1@mercadoagil.example',
-          'vendedor2@mercadoagil.example',
-          'vendedor3@mercadoagil.example',
+          'maria.santos@example.com',
+          'joao.lima@example.com',
+          'ana.costa@example.com',
+          'contato@techbahia.example.com',
+          'contato@livrariasol.example.com',
+          'contato@casaverde.example.com',
         ],
       },
     });
