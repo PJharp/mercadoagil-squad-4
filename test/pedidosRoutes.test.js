@@ -86,21 +86,32 @@ for (const [cenario, chave, expiresIn] of [
   });
 }
 
-test('POST /pedidos retorna 403 para administrador autenticado', async (t) => {
-  const url = await iniciarServidor(t);
-  const token = jwt.sign({ id: 1, papel: 'admin' }, segredoJWT, {
-    expiresIn: '5m',
+for (const caminho of [
+  '',
+  '/invalido/cupons',
+  '/invalido/confirmar',
+  '/invalido/cancelar',
+]) {
+  test(`POST /pedidos${caminho} verifica o papel antes de validar os dados`, async (t) => {
+    const url = await iniciarServidor(t);
+    const token = jwt.sign({ id: 1, papel: 'admin' }, segredoJWT, {
+      expiresIn: '5m',
+    });
+    const resposta = await fetch(`${url}${caminho}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(resposta.status, 403);
+    assert.deepEqual(await resposta.json(), {
+      erros: ['Acesso negado: permissão insuficiente para este recurso'],
+    });
   });
-  const resposta = await fetch(url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(5000),
-  });
-  assert.equal(resposta.status, 403);
-  assert.deepEqual(await resposta.json(), {
-    erros: ['Operação permitida apenas para clientes.'],
-  });
-});
+}
 
 for (const papel of ['cliente', 'admin']) {
   test(`GET /pedidos mantém 501 para ${papel} autenticado`, async (t) => {

@@ -215,6 +215,35 @@ test('rejeita dados inválidos e recursos inexistentes ou indisponíveis', async
   assert.equal(await Pedido.count({ where: { cliente_id: cliente.id } }), 0);
 });
 
+test('valida os limites e campos do body e dos identificadores de pedidos', async (t) => {
+  const { cliente, produto, cupom, post } = await preparar(t);
+  const itens = [{ produtoId: produto.id, quantidade: 1 }];
+
+  for (const [body, mensagem] of [
+    [{ itens, cupons: [cupom.codigo, cupom.codigo, cupom.codigo] }, /^cupons:/],
+    [{ itens, total: 1 }, /total/],
+    [
+      { itens: [{ ...itens[0], produtoId: 2147483648 }] },
+      /^itens\.0\.produtoId:/,
+    ],
+  ]) {
+    const { status, dados } = await post('', body);
+    assert.equal(status, 400);
+    assert.match(dados.erros[0], mensagem);
+  }
+
+  for (const acao of ['cupons', 'confirmar', 'cancelar']) {
+    const { status, dados } = await post(`/2147483648/${acao}`, {
+      codigo: cupom.codigo,
+    });
+    assert.equal(status, 400);
+    assert.match(dados.erros[0], /^pedidoId:.*2147483647/);
+  }
+
+  assert.equal(await Pedido.count({ where: { cliente_id: cliente.id } }), 0);
+  assert.equal((await produto.reload()).estoque, 5);
+});
+
 test('uma falha ao gravar os itens desfaz a criação do pedido', async (t) => {
   const { cliente, produto, post } = await preparar(t);
   ItemPedido.addHook('afterBulkCreate', 'falhaCriacao', () => {
@@ -243,9 +272,11 @@ test('aplica cupons em pedido aberto, limita o desconto e serializa aplicações
     dados: { id },
   } = await post('', { itens: [{ produtoId: produto.id, quantidade: 1 }] });
   const caminho = `/${id}/cupons`;
-  const dados = { codigo: cupom.codigo };
+  const dados = { codigo: ` ${cupom.codigo} ` };
   assert.equal((await post(caminho, dados, true)).status, 403);
-  assert.equal((await post(caminho, { codigo: ' ' })).status, 400);
+  const invalido = await post(caminho, { codigo: ' ' });
+  assert.equal(invalido.status, 400);
+  assert.match(invalido.dados.erros[0], /^codigo:/);
   assert.equal((await post(caminho, { codigo: randomUUID() })).status, 404);
 
   const respostas = await Promise.all([
