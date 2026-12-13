@@ -11,7 +11,11 @@ import {
   PedidoCupom,
 } from '../models/sequelize/index.js';
 
-import { calcularPedido, validarCupons } from './pedidoService.js';
+import {
+  calcularPedido,
+  ErroCalculoPedido,
+  validarCupons,
+} from './pedidoService.js';
 
 import {
   paraItemFinanceiro,
@@ -205,7 +209,7 @@ export async function aplicarCupom(pedidoId, cliente, codigo) {
 
 // Identidade e região devem vir do contexto confiável do servidor.
 export async function confirmarPedido(pedidoId, clienteId, regiaoEntrega) {
-  return sequelize.transaction(async (transaction) => {
+  const confirmacao = sequelize.transaction(async (transaction) => {
     const pedido = await buscarPedidoBloqueado(
       pedidoId,
       clienteId,
@@ -274,6 +278,7 @@ export async function confirmarPedido(pedidoId, clienteId, regiaoEntrega) {
     }
 
     const calculo = calcularPedido(itensFinanceiros, cupons, regiaoEntrega);
+    const dadosFinanceiros = dadosFinanceirosDoPedido(calculo);
 
     for (const item of itens) {
       const produto = produtosPorId.get(item.produto_id);
@@ -286,7 +291,7 @@ export async function confirmarPedido(pedidoId, clienteId, regiaoEntrega) {
 
     await pedido.update(
       {
-        ...paraDadosFinanceiros(calculo),
+        ...dadosFinanceiros,
         status: 'confirmado',
       },
       { transaction },
@@ -297,6 +302,13 @@ export async function confirmarPedido(pedidoId, clienteId, regiaoEntrega) {
       status: pedido.status,
       ...calculo,
     };
+  });
+
+  return confirmacao.catch((erro) => {
+    if (erro instanceof ErroCalculoPedido) {
+      throw new ErroHttp(409, erro.message);
+    }
+    throw erro;
   });
 }
 
