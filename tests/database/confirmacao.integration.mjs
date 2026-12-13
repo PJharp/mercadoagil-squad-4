@@ -69,7 +69,7 @@ async function preparar(t) {
   );
   const [cliente, outroCliente] = clientes;
   const vendedor = await Vendedor.findOne();
-  const categoria = await Categoria.findOne({ where: { nome: 'Eletronicos' } });
+  const categoria = await Categoria.findOne({ where: { nome: 'eletronicos' } });
   assert.ok(
     vendedor && categoria,
     'São necessários vendedor e categoria dos seeders locais.',
