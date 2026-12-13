@@ -1,5 +1,5 @@
 import { UniqueConstraintError } from 'sequelize';
-import { Cupom } from '../models/sequelize/Cupom.js';
+import { Cupom, Pedido, PedidoCupom } from '../models/sequelize/index.js';
 import { sequelize } from '../config/db.js';
 import { ErroHttp } from '../middlewares/erros.js';
 
@@ -88,6 +88,26 @@ export async function excluirCupom(id) {
 
     if (!cupom) {
       throw new ErroHttp(404, 'Cupom não encontrado.');
+    }
+
+    const pedidoAberto = await PedidoCupom.findOne({
+      where: { cupom_id: id },
+      include: [
+        {
+          model: Pedido,
+          as: 'pedido',
+          where: { status: 'aberto' },
+          required: true,
+        },
+      ],
+      transaction,
+    });
+
+    if (pedidoAberto) {
+      throw new ErroHttp(
+        409,
+        'Não é possível excluir um cupom vinculado a um pedido aberto.',
+      );
     }
 
     await cupom.update({ ativo: false }, { transaction });

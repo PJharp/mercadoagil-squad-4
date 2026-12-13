@@ -8,7 +8,12 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 
 import { sequelize } from '../../src/config/db.js';
-import { Cupom } from '../../src/models/sequelize/index.js';
+import {
+  Cupom,
+  Cliente,
+  Pedido,
+  PedidoCupom,
+} from '../../src/models/sequelize/index.js';
 import rotas from '../../src/routes/index.js';
 import { erroGlobal } from '../../src/middlewares/erros.js';
 import { paraCupomCalculo } from '../../src/services/pedidoMapper.js';
@@ -263,4 +268,82 @@ test('impede converter cupom fixo inválido em percentual', async () => {
   );
 
   assert.equal(resposta.status, 400);
+});
+test('impede excluir cupom vinculado a pedido aberto e preserva o histórico', async () => {
+  const codigo = `${prefixo}-3`;
+  let cupomId;
+  let pedidoId;
+
+  try {
+    const cliente = await Cliente.findOne();
+
+    assert.ok(cliente, 'É necessário um cliente no banco de testes.');
+
+    const cadastro = await requisicao('POST', '/cupons', 'admin', {
+      ...dados,
+      codigo,
+    });
+
+    assert.equal(cadastro.status, 201);
+    cupomId = cadastro.dados.id;
+
+    const pedido = await Pedido.create({
+      cliente_id: cliente.id,
+      status: 'aberto',
+      subtotal: 100,
+      descontos: 10,
+      frete: 28,
+      tributos: 0,
+      comissao: 0,
+      total: 118,
+    });
+
+    pedidoId = pedido.id;
+
+    await PedidoCupom.create({
+      pedido_id: pedidoId,
+      cupom_id: cupomId,
+    });
+
+    const bloqueio = await requisicao('DELETE', `/cupons/${cupomId}`);
+
+    assert.equal(bloqueio.status, 409);
+
+    const cupomAtivo = await Cupom.findByPk(cupomId);
+    assert.equal(cupomAtivo.ativo, true);
+
+    await pedido.update({ status: 'cancelado' });
+
+    const exclusao = await requisicao('DELETE', `/cupons/${cupomId}`);
+
+    assert.equal(exclusao.status, 204);
+
+    const cupomInativo = await Cupom.findByPk(cupomId);
+
+    assert.ok(cupomInativo);
+    assert.equal(cupomInativo.ativo, false);
+
+    const vinculo = await PedidoCupom.findOne({
+      where: {
+        pedido_id: pedidoId,
+        cupom_id: cupomId,
+      },
+    });
+
+    assert.ok(vinculo, 'O vínculo histórico deve ser preservado.');
+  } finally {
+    if (pedidoId) {
+      await PedidoCupom.destroy({
+        where: { pedido_id: pedidoId },
+      });
+
+      await Pedido.destroy({
+        where: { id: pedidoId },
+      });
+    }
+
+    await Cupom.destroy({
+      where: { codigo },
+    });
+  }
 });
