@@ -126,3 +126,92 @@ frete. Sem esse contexto, as operações retornam HTTP 401.
 o cupom ao pedido aberto do titular e recalcula os valores na mesma transação.
 A resposta HTTP 200 contém o ID, o status e os valores atualizados do pedido.
 O contexto de autenticação controlado existe apenas nos testes HTTP locais.
+
+## Consulta de pedidos — issues #21 e #22
+
+As seções de alinhamento inicial registram etapas anteriores. As consultas
+agora leem o PostgreSQL via Sequelize. As duas rotas exigem um JWT válido
+no cabeçalho `Authorization: Bearer <token>`.
+
+| Papel | GET /pedidos | GET /pedidos/:id |
+| --- | --- | --- |
+| Cliente | Somente seus pedidos | Somente pedido próprio |
+| Admin | Todos os pedidos | Qualquer pedido existente |
+| Vendedor | 403 | 403 |
+
+O ID do JWT identifica o usuário. O serviço resolve o cliente por
+`Cliente.usuario_id` e verifica a titularidade por `Pedido.cliente_id`.
+Um parâmetro como `?clienteId=15` não altera o acesso.
+
+### GET /pedidos
+
+Retorna 200 com um array de resumos, inclusive para pedidos abertos,
+confirmados e cancelados. A ordem é decrescente por data de criação e,
+em caso de empate, por ID. Sem pedidos acessíveis, retorna 200 com `[]`.
+
+```json
+[
+  {
+    "id": 1,
+    "status": "confirmado",
+    "subtotal": 200,
+    "descontos": 35,
+    "frete": 28,
+    "tributos": 14.4,
+    "total": 193,
+    "dataCriacao": "2026-12-14T12:00:00.000Z"
+  }
+]
+```
+
+### GET /pedidos/:id
+
+O parâmetro interno `pedidoId` deve ser inteiro de 1 a 2147483647.
+Uma consulta autorizada a `GET /pedidos/1` retorna 200 com um objeto.
+
+```json
+{
+  "id": 1,
+  "status": "confirmado",
+  "subtotal": 200,
+  "descontos": 35,
+  "frete": 28,
+  "tributos": 14.4,
+  "total": 193,
+  "dataCriacao": "2026-12-14T12:00:00.000Z",
+  "itens": [
+    { "produtoId": 1, "quantidade": 1, "precoUnitario": 120 },
+    { "produtoId": 2, "quantidade": 1, "precoUnitario": 80 }
+  ]
+}
+```
+
+Os valores em reais são números JSON. O resumo lê os valores gravados em
+`Pedido`, incluindo `desconto` como `descontos`. Os tributos são informativos.
+O detalhe usa `ItemPedido.preco_unitario` mesmo após alterações de preço,
+taxas ou disponibilidade do produto. As consultas não recalculam valores.
+Somente os campos dos exemplos são públicos.
+
+### Erros de consulta
+
+Todos os erros seguem o formato `{"erros":["Pedido não encontrado."]}`.
+
+| HTTP | Condição |
+| --- | --- |
+| 400 | Identificador inválido |
+| 401 | Token ausente, inválido ou expirado |
+| 403 | Papel sem permissão, cliente sem cadastro ou pedido de outro cliente |
+| 404 | Pedido inexistente na consulta individual |
+| 500 | Falha interna com mensagem genérica |
+
+### Verificação local
+
+Use uma instância PGlite exclusiva para testes em `127.0.0.1:5544/postgres`
+com as migrations e os seeders aplicados e `DB_LOCAL=pglite`. A integração
+confere o destino antes das gravações e remove os registros temporários.
+
+```sh
+node --test test/pedidosRoutes.test.js
+node --test --test-concurrency=1 tests/database/pedidos-endpoints.integration.mjs tests/database/confirmacao.integration.mjs
+npm test
+```
