@@ -49,8 +49,19 @@ export async function cancelarPedido(req, res) {
   return res.status(200).json(pedido);
 }
 
-export function listarPedidos(_req, res) {
-  return res.status(501).json({
-    erros: ['Listagem de pedidos ainda não implementada.'],
-  });
+export async function listarPedidos(req, res) {
+  idUsuarioAutenticado(req);
+  const servico = await import('../services/pedidoConsultaService.js');
+  const pedidos = await servico.listarPedidos(req.usuario);
+  return res.status(200).json(pedidos);
+}
+
+export async function buscarPedidoPorId(req, res) {
+  idUsuarioAutenticado(req);
+  const servico = await import('../services/pedidoConsultaService.js');
+  const pedido = await servico.buscarPedidoPorId(
+    req.usuario,
+    req.params.pedidoId,
+  );
+  return res.status(200).json(pedido);
 }
