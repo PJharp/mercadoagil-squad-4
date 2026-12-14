@@ -1,5 +1,7 @@
 import { sequelize } from '../config/db.js';
 
+import { regiaoPorUF } from '../utils/regiaoPorUF.js';
+
 import { ErroHttp } from '../middlewares/erros.js';
 
 import {
@@ -50,14 +52,6 @@ function buscarProdutosBloqueados(itens, transaction, include = []) {
   });
 }
 
-const ufsPorRegiao = {
-  Norte: ['AC', 'AP', 'AM', 'PA', 'RO', 'RR', 'TO'],
-  Nordeste: ['AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE'],
-  'Centro-Oeste': ['DF', 'GO', 'MT', 'MS'],
-  Sudeste: ['ES', 'MG', 'RJ', 'SP'],
-  Sul: ['PR', 'RS', 'SC'],
-};
-
 export async function buscarClienteAutenticado(usuarioId) {
   const cliente = await Cliente.findOne({ where: { usuario_id: usuarioId } });
   if (!cliente) throw new ErroHttp(403, 'Usuário sem cadastro de cliente.');
@@ -65,10 +59,12 @@ export async function buscarClienteAutenticado(usuarioId) {
 }
 
 export function regiaoDoCliente(cliente) {
-  const regiao = Object.keys(ufsPorRegiao).find((nome) =>
-    ufsPorRegiao[nome].includes(cliente.uf),
-  );
-  if (!regiao) throw new ErroHttp(409, 'UF de entrega inválida no cadastro.');
+  const regiao = regiaoPorUF(cliente.uf);
+
+  if (!regiao) {
+    throw new ErroHttp(409, 'UF de entrega inválida no cadastro.');
+  }
+
   return regiao;
 }
 
