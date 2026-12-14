@@ -1,11 +1,6 @@
 import { ErroHttp } from '../middlewares/erros.js';
-import {
-  aplicarCupomSchema,
-  criarPedidoSchema,
-} from '../schemas/criarPedidoSchema.js';
-import { pedidoIdSchema } from '../schemas/itemPedidoSchema.js';
 
-function usuarioCliente(req) {
+function idUsuarioAutenticado(req) {
   const usuario = req.usuario;
   if (
     !Number.isInteger(usuario?.id) ||
@@ -14,42 +9,26 @@ function usuarioCliente(req) {
   ) {
     throw new ErroHttp(401, 'Autenticação necessária.');
   }
-  if (usuario.papel !== 'cliente') {
-    throw new ErroHttp(403, 'Operação permitida apenas para clientes.');
-  }
   return usuario.id;
 }
 
-async function contextoPedido(req, usuarioId) {
-  const resultado = pedidoIdSchema.safeParse(req.params);
-  if (!resultado.success || resultado.data.pedidoId > 2147483647) {
-    throw new ErroHttp(400, 'Identificador de pedido inválido.');
-  }
+async function contextoPedido(req) {
+  const usuarioId = idUsuarioAutenticado(req);
   const servico = await import('../services/pedidoTransacaoService.js');
   const cliente = await servico.buscarClienteAutenticado(usuarioId);
-  return { servico, cliente, pedidoId: resultado.data.pedidoId };
+  return { servico, cliente, pedidoId: req.params.pedidoId };
 }
 
 export async function criarPedido(req, res) {
-  const usuarioId = usuarioCliente(req);
-  const resultado = criarPedidoSchema.safeParse(req.body);
-  if (!resultado.success) {
-    throw new ErroHttp(
-      400,
-      'Informe itens válidos e até dois códigos de cupom.',
-    );
-  }
+  const usuarioId = idUsuarioAutenticado(req);
   const servico = await import('../services/pedidoTransacaoService.js');
   const cliente = await servico.buscarClienteAutenticado(usuarioId);
-  const pedido = await servico.criarPedido(cliente, resultado.data);
+  const pedido = await servico.criarPedido(cliente, req.body);
   return res.status(201).json(pedido);
 }
 
 export async function confirmarPedido(req, res) {
-  const { servico, cliente, pedidoId } = await contextoPedido(
-    req,
-    usuarioCliente(req),
-  );
+  const { servico, cliente, pedidoId } = await contextoPedido(req);
   const pedido = await servico.confirmarPedido(
     pedidoId,
     cliente.id,
@@ -59,25 +38,13 @@ export async function confirmarPedido(req, res) {
 }
 
 export async function aplicarCupom(req, res) {
-  const usuarioId = usuarioCliente(req);
-  const resultado = aplicarCupomSchema.safeParse(req.body);
-  if (!resultado.success) {
-    throw new ErroHttp(400, 'Informe um código de cupom válido.');
-  }
-  const { servico, cliente, pedidoId } = await contextoPedido(req, usuarioId);
-  const pedido = await servico.aplicarCupom(
-    pedidoId,
-    cliente,
-    resultado.data.codigo,
-  );
+  const { servico, cliente, pedidoId } = await contextoPedido(req);
+  const pedido = await servico.aplicarCupom(pedidoId, cliente, req.body.codigo);
   return res.status(200).json(pedido);
 }
 
 export async function cancelarPedido(req, res) {
-  const { servico, cliente, pedidoId } = await contextoPedido(
-    req,
-    usuarioCliente(req),
-  );
+  const { servico, cliente, pedidoId } = await contextoPedido(req);
   const pedido = await servico.cancelarPedido(pedidoId, cliente.id);
   return res.status(200).json(pedido);
 }

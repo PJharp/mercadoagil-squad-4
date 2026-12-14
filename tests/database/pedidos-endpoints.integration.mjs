@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import process from 'node:process';
 import { after, before, test } from 'node:test';
 import { URL } from 'node:url';
-import express from 'express';
+import jwt from 'jsonwebtoken';
+import app from '../../src/app.js';
 import { sequelize } from '../../src/config/db.js';
 import {
   Categoria,
@@ -17,8 +18,8 @@ import {
   Usuario,
   Vendedor,
 } from '../../src/models/sequelize/index.js';
-import { erroGlobal } from '../../src/middlewares/erros.js';
-import rotas from '../../src/routes/pedidos.routes.js';
+
+const segredoJWT = randomBytes(32).toString('hex');
 
 before(async () => {
   assert.equal(process.env.DB_LOCAL, 'pglite');
@@ -34,6 +35,7 @@ before(async () => {
   assert.equal(sequelize.options.replication, false);
   const [[servidor]] = await sequelize.query('SELECT version() AS versao');
   assert.match(servidor.versao, /\(PGlite [^)]+\)/);
+  process.env.JWT_SECRET = segredoJWT;
 });
 
 after(() => sequelize.close());
@@ -96,16 +98,12 @@ async function preparar(t) {
     cumulativo: true,
   });
 
-  const app = express();
-  app.use(express.json());
-  // Apenas neste servidor de testes o contexto vem de registros controlados.
-  app.use((req, _res, next) => {
-    const titular = req.get('x-teste-outro-cliente') ? outroCliente : cliente;
-    req.usuario = { id: titular.usuario_id, papel: 'cliente' };
-    next();
-  });
-  app.use('/pedidos', rotas);
-  app.use(erroGlobal);
+  const [tokenCliente, tokenOutroCliente] = [cliente, outroCliente].map(
+    ({ usuario_id }) =>
+      jwt.sign({ id: usuario_id, papel: 'cliente' }, segredoJWT, {
+        expiresIn: '5m',
+      }),
+  );
   const servidor = app.listen(0, '127.0.0.1');
   t.after(() => new Promise((resolve) => servidor.close(resolve)));
   await once(servidor, 'listening');
@@ -117,7 +115,7 @@ async function preparar(t) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(outro && { 'x-teste-outro-cliente': 'sim' }),
+          Authorization: `Bearer ${outro ? tokenOutroCliente : tokenCliente}`,
         },
         body: JSON.stringify(body),
         signal: globalThis.AbortSignal.timeout(5000),
@@ -217,6 +215,35 @@ test('rejeita dados inválidos e recursos inexistentes ou indisponíveis', async
   assert.equal(await Pedido.count({ where: { cliente_id: cliente.id } }), 0);
 });
 
+test('valida os limites e campos do body e dos identificadores de pedidos', async (t) => {
+  const { cliente, produto, cupom, post } = await preparar(t);
+  const itens = [{ produtoId: produto.id, quantidade: 1 }];
+
+  for (const [body, mensagem] of [
+    [{ itens, cupons: [cupom.codigo, cupom.codigo, cupom.codigo] }, /^cupons:/],
+    [{ itens, total: 1 }, /total/],
+    [
+      { itens: [{ ...itens[0], produtoId: 2147483648 }] },
+      /^itens\.0\.produtoId:/,
+    ],
+  ]) {
+    const { status, dados } = await post('', body);
+    assert.equal(status, 400);
+    assert.match(dados.erros[0], mensagem);
+  }
+
+  for (const acao of ['cupons', 'confirmar', 'cancelar']) {
+    const { status, dados } = await post(`/2147483648/${acao}`, {
+      codigo: cupom.codigo,
+    });
+    assert.equal(status, 400);
+    assert.match(dados.erros[0], /^pedidoId:.*2147483647/);
+  }
+
+  assert.equal(await Pedido.count({ where: { cliente_id: cliente.id } }), 0);
+  assert.equal((await produto.reload()).estoque, 5);
+});
+
 test('uma falha ao gravar os itens desfaz a criação do pedido', async (t) => {
   const { cliente, produto, post } = await preparar(t);
   ItemPedido.addHook('afterBulkCreate', 'falhaCriacao', () => {
@@ -245,9 +272,11 @@ test('aplica cupons em pedido aberto, limita o desconto e serializa aplicações
     dados: { id },
   } = await post('', { itens: [{ produtoId: produto.id, quantidade: 1 }] });
   const caminho = `/${id}/cupons`;
-  const dados = { codigo: cupom.codigo };
+  const dados = { codigo: ` ${cupom.codigo} ` };
   assert.equal((await post(caminho, dados, true)).status, 403);
-  assert.equal((await post(caminho, { codigo: ' ' })).status, 400);
+  const invalido = await post(caminho, { codigo: ' ' });
+  assert.equal(invalido.status, 400);
+  assert.match(invalido.dados.erros[0], /^codigo:/);
   assert.equal((await post(caminho, { codigo: randomUUID() })).status, 404);
 
   const respostas = await Promise.all([

@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import express from 'express';
-import rotas from '../src/routes/index.js';
-import { erroGlobal } from '../src/middlewares/erros.js';
+import jwt from 'jsonwebtoken';
+import app from '../src/app.js';
+
+const segredoJWT = randomBytes(32).toString('hex');
+const usuarioCliente = { id: 1, papel: 'cliente' };
 
 async function iniciarServidor(t) {
-  const app = express();
-  app.use(express.json());
-  app.use(rotas);
-  app.use(erroGlobal);
+  const segredoAnterior = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = segredoJWT;
+  t.after(() => {
+    if (segredoAnterior === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = segredoAnterior;
+  });
   const servidor = app.listen(0, '127.0.0.1');
   t.after(() => new Promise((resolve) => servidor.close(resolve)));
   await once(servidor, 'listening');
@@ -27,7 +32,7 @@ test('POST /pedidos rejeita requisição sem autenticação', async (t) => {
   assert.equal(resposta.status, 401);
   assert.match(resposta.headers.get('content-type'), /^application\/json\b/);
   assert.deepEqual(await resposta.json(), {
-    erros: ['Autenticação necessária.'],
+    erros: ['Token de autenticação não fornecido ou inválido'],
   });
 });
 
@@ -41,16 +46,85 @@ test('POST /pedidos/:id/cupons retorna 401 sem autenticação', async (t) => {
   });
   assert.equal(resposta.status, 401);
   assert.deepEqual(await resposta.json(), {
-    erros: ['Autenticação necessária.'],
+    erros: ['Token de autenticação não fornecido ou inválido'],
   });
 });
 
-test('GET /pedidos sem corpo retorna 501 com erro JSON', async (t) => {
-  const url = await iniciarServidor(t);
-  const resposta = await fetch(url, { signal: AbortSignal.timeout(5000) });
-  assert.equal(resposta.status, 501);
-  assert.match(resposta.headers.get('content-type'), /^application\/json\b/);
-  assert.deepEqual(await resposta.json(), {
-    erros: ['Listagem de pedidos ainda não implementada.'],
+for (const [caminho, metodo] of [
+  ['', 'GET'],
+  ['/42/confirmar', 'POST'],
+  ['/42/cancelar', 'POST'],
+]) {
+  test(`${metodo} /pedidos${caminho} exige token`, async (t) => {
+    const url = await iniciarServidor(t);
+    const resposta = await fetch(`${url}${caminho}`, {
+      method: metodo,
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(resposta.status, 401);
+    assert.deepEqual(await resposta.json(), {
+      erros: ['Token de autenticação não fornecido ou inválido'],
+    });
   });
-});
+}
+
+for (const [cenario, chave, expiresIn] of [
+  ['inválido', randomBytes(32).toString('hex'), '5m'],
+  ['expirado', segredoJWT, '-1s'],
+]) {
+  test(`GET /pedidos rejeita token ${cenario}`, async (t) => {
+    const url = await iniciarServidor(t);
+    const token = jwt.sign(usuarioCliente, chave, { expiresIn });
+    const resposta = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(resposta.status, 401);
+    assert.deepEqual(await resposta.json(), {
+      erros: [`Token de autenticação ${cenario}`],
+    });
+  });
+}
+
+for (const caminho of [
+  '',
+  '/invalido/cupons',
+  '/invalido/confirmar',
+  '/invalido/cancelar',
+]) {
+  test(`POST /pedidos${caminho} verifica o papel antes de validar os dados`, async (t) => {
+    const url = await iniciarServidor(t);
+    const token = jwt.sign({ id: 1, papel: 'admin' }, segredoJWT, {
+      expiresIn: '5m',
+    });
+    const resposta = await fetch(`${url}${caminho}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(resposta.status, 403);
+    assert.deepEqual(await resposta.json(), {
+      erros: ['Acesso negado: permissão insuficiente para este recurso'],
+    });
+  });
+}
+
+for (const papel of ['cliente', 'admin']) {
+  test(`GET /pedidos mantém 501 para ${papel} autenticado`, async (t) => {
+    const url = await iniciarServidor(t);
+    const token = jwt.sign({ id: 1, papel }, segredoJWT, { expiresIn: '5m' });
+    const resposta = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(resposta.status, 501);
+    assert.match(resposta.headers.get('content-type'), /^application\/json\b/);
+    assert.deepEqual(await resposta.json(), {
+      erros: ['Listagem de pedidos ainda não implementada.'],
+    });
+  });
+}
