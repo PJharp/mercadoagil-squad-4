@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import {
   aplicarCupom,
+  buscarPedidoPorId,
   cancelarPedido,
   confirmarPedido,
   criarPedido,
@@ -17,6 +18,7 @@ import {
 
 const router = Router();
 const autorizarCliente = autorizar('cliente');
+const autorizarConsulta = autorizar('cliente', 'admin');
 const validarPedidoId = validateMiddleware(pedidoIdApiSchema, 'params');
 
 router.use(autenticar);
@@ -45,6 +47,7 @@ router.post(
   validarPedidoId,
   cancelarPedido,
 );
-router.get('/', listarPedidos);
+router.get('/', autorizarConsulta, listarPedidos);
+router.get('/:pedidoId', autorizarConsulta, validarPedidoId, buscarPedidoPorId);
 
 export default router;
