@@ -1,5 +1,7 @@
 import { Router } from 'express';
 
+import { autenticar } from '../middlewares/auth.js';
+
 import {
   aplicarCupom,
   cancelarPedido,
@@ -9,6 +11,9 @@ import {
 } from '../controllers/pedidoController.js';
 
 const router = Router();
+
+// Exige autenticação JWT em todas as rotas de pedidos.
+router.use(autenticar);
 
 router.post('/', criarPedido);
 router.post('/:pedidoId/cupons', aplicarCupom);

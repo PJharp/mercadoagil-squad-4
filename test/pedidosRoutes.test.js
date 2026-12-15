@@ -27,7 +27,7 @@ test('POST /pedidos rejeita requisição sem autenticação', async (t) => {
   assert.equal(resposta.status, 401);
   assert.match(resposta.headers.get('content-type'), /^application\/json\b/);
   assert.deepEqual(await resposta.json(), {
-    erros: ['Autenticação necessária.'],
+    erros: ['Token de autenticação não fornecido ou inválido'],
   });
 });
 
@@ -41,16 +41,19 @@ test('POST /pedidos/:id/cupons retorna 401 sem autenticação', async (t) => {
   });
   assert.equal(resposta.status, 401);
   assert.deepEqual(await resposta.json(), {
-    erros: ['Autenticação necessária.'],
+    erros: ['Token de autenticação não fornecido ou inválido'],
   });
 });
 
-test('GET /pedidos sem corpo retorna 501 com erro JSON', async (t) => {
+test('GET /pedidos retorna 401 sem autenticação', async (t) => {
   const url = await iniciarServidor(t);
-  const resposta = await fetch(url, { signal: AbortSignal.timeout(5000) });
-  assert.equal(resposta.status, 501);
+  const resposta = await fetch(url, {
+    signal: AbortSignal.timeout(5000),
+  });
+
+  assert.equal(resposta.status, 401);
   assert.match(resposta.headers.get('content-type'), /^application\/json\b/);
   assert.deepEqual(await resposta.json(), {
-    erros: ['Listagem de pedidos ainda não implementada.'],
+    erros: ['Token de autenticação não fornecido ou inválido'],
   });
 });
