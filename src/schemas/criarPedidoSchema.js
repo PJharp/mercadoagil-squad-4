@@ -1,8 +1,22 @@
 import { z } from 'zod';
 import { LIMITE_CUPONS_POR_PEDIDO } from '../config/regras.js';
+import { pedidoIdSchema } from './itemPedidoSchema.js';
 
-const inteiroPositivo = z.number().int().positive().max(2147483647);
+const MAXIMO_INTEIRO_POSTGRES = 2147483647;
+const inteiroPositivo = z
+  .number()
+  .int()
+  .positive()
+  .max(MAXIMO_INTEIRO_POSTGRES);
 const codigoCupom = z.string().trim().min(1).max(50);
+
+export const pedidoIdApiSchema = pedidoIdSchema.refine(
+  ({ pedidoId }) => pedidoId <= MAXIMO_INTEIRO_POSTGRES,
+  {
+    path: ['pedidoId'],
+    message: `O id do pedido deve ser no máximo ${MAXIMO_INTEIRO_POSTGRES}.`,
+  },
+);
 
 export const aplicarCupomSchema = z.strictObject({ codigo: codigoCupom });
 

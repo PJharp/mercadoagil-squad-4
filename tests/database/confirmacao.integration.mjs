@@ -69,7 +69,7 @@ async function preparar(t) {
   );
   const [cliente, outroCliente] = clientes;
   const vendedor = await Vendedor.findOne();
-  const categoria = await Categoria.findOne({ where: { nome: 'Eletronicos' } });
+  const categoria = await Categoria.findOne({ where: { nome: 'eletronicos' } });
   assert.ok(
     vendedor && categoria,
     'São necessários vendedor e categoria dos seeders locais.',
@@ -156,6 +156,62 @@ test('confirma pedido e dá baixa no estoque', async (t) => {
   assert.equal(resultado.tributos, 14.4);
   assert.equal(resultado.comissao, 9.6);
   assert.equal(resultado.repasses[0].repasse, 110.4);
+});
+
+test('confirma pedido no limite monetário das colunas DECIMAL(10,2)', async (t) => {
+  const { pedido, confirmar, criarProduto, criarItem } = await preparar(t);
+  const preco = '99999999.99';
+  const produto = await criarProduto({ preco });
+  await criarItem(produto, { preco_unitario: preco });
+
+  await confirmar();
+
+  await conferirPedido(pedido, 'confirmado', {
+    subtotal: 99999999.99,
+    total: 99999999.99,
+  });
+  await conferirEstoques([[produto, 9]]);
+});
+
+test('rejeita subtotal um centavo acima do limite mesmo com total válido e preserva o estoque', async (t) => {
+  const { pedido, confirmar, criarProduto, criarItem, aplicarCupom } =
+    await preparar(t);
+  const primeiro = await criarProduto({ preco: '50000000.00' });
+  const segundo = await criarProduto({ preco: '50000000.00' });
+  await criarItem(primeiro, { preco_unitario: primeiro.preco });
+  await criarItem(segundo, { preco_unitario: segundo.preco });
+  await aplicarCupom({ valor: 10 });
+
+  await assert.rejects(confirmar, {
+    status: 409,
+    message: 'O valor do pedido excede o limite permitido.',
+  });
+  await conferirPedido(pedido, 'aberto', {
+    subtotal: 0,
+    desconto: 0,
+    frete: 0,
+    tributos: 0,
+    total: 0,
+  });
+  await conferirEstoques([
+    [primeiro, 10],
+    [segundo, 10],
+  ]);
+});
+
+test('rejeita pedido acima da faixa de cálculo monetário e preserva o estoque', async (t) => {
+  const { pedido, confirmar, criarProduto, criarItem } = await preparar(t);
+  const preco = '99999999.99';
+  const quantidade = 100000000;
+  const produto = await criarProduto({ preco, estoque: quantidade });
+  await criarItem(produto, { preco_unitario: preco, quantidade });
+
+  await assert.rejects(confirmar, {
+    status: 409,
+    message: 'Valor monetário acima do limite de cálculo.',
+  });
+  await conferirPedido(pedido, 'aberto', { total: 0 });
+  await conferirEstoques([[produto, quantidade]]);
 });
 
 test('estoque insuficiente em um produto impede qualquer baixa', async (t) => {
