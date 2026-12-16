@@ -61,7 +61,7 @@ test('GET /pedidos retorna 401 sem autenticação', async (t) => {
   assert.deepEqual(await resposta.json(), {
     erros: ['Token de autenticação não fornecido ou inválido'],
   });
-}
+});
 
 for (const caminho of ['', '/42']) {
   for (const [cenario, chave, expiresIn] of [
