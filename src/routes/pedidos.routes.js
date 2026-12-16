@@ -1,7 +1,5 @@
 import { Router } from 'express';
 
-import { autenticar } from '../middlewares/auth.js';
-
 import {
   aplicarCupom,
   buscarPedidoPorId,
@@ -26,10 +24,32 @@ const validarPedidoId = validateMiddleware(pedidoIdApiSchema, 'params');
 // Exige autenticação JWT em todas as rotas de pedidos.
 router.use(autenticar);
 
-router.post('/', criarPedido);
-router.post('/:pedidoId/cupons', aplicarCupom);
-router.post('/:pedidoId/confirmar', confirmarPedido);
-router.post('/:pedidoId/cancelar', cancelarPedido);
-router.get('/', listarPedidos);
+router.post(
+  '/',
+  autorizarCliente,
+  validateMiddleware(criarPedidoSchema),
+  criarPedido,
+);
+router.post(
+  '/:pedidoId/cupons',
+  autorizarCliente,
+  validarPedidoId,
+  validateMiddleware(aplicarCupomSchema),
+  aplicarCupom,
+);
+router.post(
+  '/:pedidoId/confirmar',
+  autorizarCliente,
+  validarPedidoId,
+  confirmarPedido,
+);
+router.post(
+  '/:pedidoId/cancelar',
+  autorizarCliente,
+  validarPedidoId,
+  cancelarPedido,
+);
+router.get('/', autorizarConsulta, listarPedidos);
+router.get('/:pedidoId', autorizarConsulta, validarPedidoId, buscarPedidoPorId);
 
 export default router;
