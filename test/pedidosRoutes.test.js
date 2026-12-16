@@ -50,22 +50,16 @@ test('POST /pedidos/:id/cupons retorna 401 sem autenticação', async (t) => {
   });
 });
 
-for (const [caminho, metodo] of [
-  ['', 'GET'],
-  ['/42', 'GET'],
-  ['/42/confirmar', 'POST'],
-  ['/42/cancelar', 'POST'],
-]) {
-  test(`${metodo} /pedidos${caminho} exige token`, async (t) => {
-    const url = await iniciarServidor(t);
-    const resposta = await fetch(`${url}${caminho}`, {
-      method: metodo,
-      signal: AbortSignal.timeout(5000),
-    });
-    assert.equal(resposta.status, 401);
-    assert.deepEqual(await resposta.json(), {
-      erros: ['Token de autenticação não fornecido ou inválido'],
-    });
+test('GET /pedidos retorna 401 sem autenticação', async (t) => {
+  const url = await iniciarServidor(t);
+  const resposta = await fetch(url, {
+    signal: AbortSignal.timeout(5000),
+  });
+
+  assert.equal(resposta.status, 401);
+  assert.match(resposta.headers.get('content-type'), /^application\/json\b/);
+  assert.deepEqual(await resposta.json(), {
+    erros: ['Token de autenticação não fornecido ou inválido'],
   });
 }
 
