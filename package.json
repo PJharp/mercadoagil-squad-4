@@ -1,7 +1,7 @@
 {
   "name": "mercadoagil-squad-4",
   "version": "1.0.0",
-  "description": "MercadoÁgil — Projeto Final M1 Microsserviço de pedidos de marketplace, desenvolvido em squad como projeto final do Módulo 1. O sistema será implementado em JavaScript com Node.js e executado pelo terminal.",
+  "description": "MercadoÁgil 2.0 — API REST de marketplace desenvolvida com Node.js, Express, PostgreSQL e Sequelize.",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",

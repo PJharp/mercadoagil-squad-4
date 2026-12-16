@@ -1,4 +1,4 @@
-import { describe, it, mock } from 'node:test';
+﻿import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import { autenticar, autorizar } from '../src/middlewares/auth.js';
@@ -27,8 +27,8 @@ function criarRespostaMock() {
   };
 }
 
-describe('Autenticação, permissões e segurança', () => {
-  it('retorna 401 quando não há cabeçalho Authorization', () => {
+describe('AutenticaÃ§Ã£o, permissÃµes e seguranÃ§a', () => {
+  it('retorna 401 quando nÃ£o hÃ¡ cabeÃ§alho Authorization', () => {
     const req = { headers: {} };
     const res = criarRespostaMock();
     let proximoChamado = false;
@@ -42,12 +42,12 @@ describe('Autenticação, permissões e segurança', () => {
     assert.ok(Array.isArray(res.body.erros));
   });
 
-  it('retorna 401 quando o token JWT está expirado', () => {
+  it('retorna 401 quando o token JWT estÃ¡ expirado', () => {
     process.env.JWT_SECRET = 'segredo-de-teste';
     const tokenExpirado = jwt.sign(
       { id: 1, email: 'teste@exemplo.com', papel: 'cliente' },
       process.env.JWT_SECRET,
-      { expiresIn: '-10s' }
+      { expiresIn: '-10s' },
     );
 
     const req = { headers: { authorization: `Bearer ${tokenExpirado}` } };
@@ -59,8 +59,10 @@ describe('Autenticação, permissões e segurança', () => {
     assert.match(res.body.erros[0], /expirado/i);
   });
 
-  it('retorna 403 quando o papel do utilizador não é permitido', () => {
-    const req = { usuario: { id: 2, email: 'cli@exemplo.com', papel: 'cliente' } };
+  it('retorna 403 quando o papel do utilizador nÃ£o Ã© permitido', () => {
+    const req = {
+      usuario: { id: 2, email: 'cli@exemplo.com', papel: 'cliente' },
+    };
     const res = criarRespostaMock();
     let proximoChamado = false;
 
@@ -73,7 +75,7 @@ describe('Autenticação, permissões e segurança', () => {
     assert.equal(res.statusCode, 403);
   });
 
-  it('bloqueia criação de admin no registo público com 403', async () => {
+  it('bloqueia criaÃ§Ã£o de admin no registo pÃºblico com 403', async () => {
     await assert.rejects(
       () =>
         registrarUsuario({
@@ -81,11 +83,11 @@ describe('Autenticação, permissões e segurança', () => {
           senha: 'Password@123',
           papel: 'admin',
         }),
-      (err) => err.status === 403
+      (err) => err.status === 403,
     );
   });
 
-  it('aplica rate limit e retorna 429 após exceder o limite', async () => {
+  it('aplica rate limit e retorna 429 apÃ³s exceder o limite', async () => {
     const req = {
       ip: '127.0.0.1',
       headers: {},

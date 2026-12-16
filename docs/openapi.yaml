@@ -1,20 +1,21 @@
-
 openapi: 3.0.3
-
 info:
   title: MercadoÁgil 2.0 - API de Pedidos
   description: API REST de gerenciamento de pedidos de marketplace.
   version: 2.0.0
-
+servers:
+- url: http://localhost:3000
+  description: Ambiente local
 paths:
   /saude:
     get:
-      summary: Verifica a saúde da API
       tags:
-        - Saúde
+      - Saúde
+      summary: Verificar saúde da API
+      security: []
       responses:
         '200':
-          description: API funcionando corretamente
+          description: Operação concluída
           content:
             application/json:
               schema:
@@ -23,306 +24,691 @@ paths:
                   status:
                     type: string
                     example: ok
-
-  /pedidos:
+  /auth/registro:
     post:
       tags:
-        - Pedidos
-      summary: Criar um novo pedido
-      description: >
-        Cria um pedido para o cliente autenticado,
-        calcula os valores financeiros e registra os itens.
-        Cada produto deve aparecer apenas uma vez.
-openapi: 3.0.3
-
-info:
-  title: MercadoÁgil 2.0 - API de Pedidos
-  description: API REST de gerenciamento de pedidos de marketplace.
-  version: 2.0.0
-
-paths:
-  /saude:
-    get:
-      summary: Verifica a saúde da API
+      - Autenticação
+      summary: Cadastrar cliente ou vendedor
+      security: []
+      responses:
+        '201':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroResposta'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: Conflito com regras de negócio ou cadastro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '429':
+          description: Limite de tentativas atingido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      description: Cadastro público não permite administrador.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - $ref: '#/components/schemas/RegistroCliente'
+              - $ref: '#/components/schemas/RegistroVendedor'
+  /auth/login:
+    post:
       tags:
-        - Saúde
+      - Autenticação
+      summary: Autenticar usuário
+      security: []
       responses:
         '200':
-          description: API funcionando corretamente
+          description: Operação concluída
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: ok
-
+                $ref: '#/components/schemas/LoginResposta'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '401':
+          description: Autenticação ausente ou inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '429':
+          description: Limite de tentativas atingido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
   /pedidos:
     post:
       tags:
-        - Pedidos
-      summary: Criar um novo pedido
-      description: >
-        Cria um pedido para o cliente autenticado,
-        calcula os valores financeiros e registra os itens.
-        Cada produto deve aparecer apenas uma vez.
-        O pedido aceita no máximo dois cupons.
+      - Pedidos
+      summary: Criar pedido
       security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required:
-                - itens
-              properties:
-                itens:
-                  type: array
-                  minItems: 1
-                  description: Produtos e quantidades do pedido.
-                  items:
-                    type: object
-                    additionalProperties: false
-                    required:
-                      - produtoId
-                      - quantidade
-                    properties:
-                      produtoId:
-                        type: integer
-                        minimum: 1
-                        maximum: 2147483647
-                        example: 1
-                      quantidade:
-                        type: integer
-                        minimum: 1
-                        maximum: 2147483647
-                        example: 2
-                cupons:
-                  type: array
-                  maxItems: 2
-                  items:
-                    type: string
-                    minLength: 1
-                    maxLength: 50
-                  example:
-                    - PDA15
+      - bearerAuth: []
       responses:
         '201':
-          description: Pedido criado com sucesso
+          description: Operação concluída
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PedidoFinanceiro'
         '400':
           description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
         '401':
-          description: Token de autenticação não fornecido ou inválido
+          description: Autenticação ausente ou inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
         '403':
-          description: Operação permitida apenas para clientes
+          description: Acesso negado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
         '409':
-          description: Conflito com regras de negócio
-
-components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-
-  schemas:
-    RepasseVendedor:
-      type: object
-      properties:
-        vendedor:
-          type: string
-          example: Loja Central
-        vendedorCnpj:
-          type: string
-          example: "12345678000199"
-        bruto:
-          type: number
-          example: 100.00
-        comissao:
-          type: number
-          example: 10.00
-        repasse:
-          type: number
-          example: 90.00
-
-    PedidoFinanceiro:
-      type: object
-      properties:
-        id:
-          type: integer
-          example: 1
-        status:
-          type: string
-          enum:
-            - aberto
-            - confirmado
-          example: aberto
-        subtotal:
-          type: number
-          example: 200.00
-        descontos:
-          type: number
-          example: 20.00
-        frete:
-          type: number
-          example: 15.00
-        tributos:
-          type: number
-          example: 12.00
-        total:
-          type: number
-          example: 195.00
-        comissao:
-          type: number
-          example: 10.00
-        repasses:
-          type: array
-          items:
-            $ref: '#/components/schemas/RepasseVendedor'
-
-    PedidoCancelamento:
-      type: object
-      properties:
-        id:
-          type: integer
-          example: 1
-        status:
-          type: string
-          example: cancelado
-
-        O pedido aceita no máximo dois cupons.
-      security:
-        - bearerAuth: []
+          description: Conflito com regras de negócio ou cadastro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      description: Apenas cliente. Até dois cupons; desconto limitado a 30% do subtotal.
+        Frete grátis com cupom de frete ou a partir de R$ 300 após descontos.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
-              required:
-                - itens
-              properties:
-                itens:
-                  type: array
-                  minItems: 1
-                  description: Produtos e quantidades do pedido.
-                  items:
-                    type: object
-                    additionalProperties: false
-                    required:
-                      - produtoId
-                      - quantidade
-                    properties:
-                      produtoId:
-                        type: integer
-                        minimum: 1
-                        maximum: 2147483647
-                        example: 1
-                      quantidade:
-                        type: integer
-                        minimum: 1
-                        maximum: 2147483647
-                        example: 2
-                cupons:
-                  type: array
-                  maxItems: 2
-                  items:
-                    type: string
-                    minLength: 1
-                    maxLength: 50
-                  example:
-                    - PDA15
+              $ref: '#/components/schemas/CriarPedido'
+    get:
+      tags:
+      - Pedidos
+      summary: Listar pedidos (não implementado)
+      security:
+      - bearerAuth: []
       responses:
-        '201':
-          description: Pedido criado com sucesso
+        '501':
+          description: Listagem ainda não implementada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '401':
+          description: Autenticação ausente ou inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      description: A rota existe, mas retorna HTTP 501.
+  /pedidos/{pedidoId}/cupons:
+    post:
+      tags:
+      - Pedidos
+      summary: Aplicar cupom
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Operação concluída
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PedidoFinanceiro'
         '400':
           description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
         '401':
-          description: Token de autenticação não fornecido ou inválido
+          description: Autenticação ausente ou inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
         '403':
-          description: Operação permitida apenas para clientes
+          description: Acesso negado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
         '409':
-          description: Conflito com regras de negócio
-
+          description: Conflito com regras de negócio ou cadastro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      description: Apenas cliente proprietário do pedido.
+      parameters:
+      - name: pedidoId
+        in: path
+        required: true
+        schema: &id001
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AplicarCupom'
+  /pedidos/{pedidoId}/confirmar:
+    post:
+      tags:
+      - Pedidos
+      summary: Confirmar pedido
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoFinanceiro'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '401':
+          description: Autenticação ausente ou inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Acesso negado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: Conflito com regras de negócio ou cadastro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      description: Apenas cliente proprietário do pedido.
+      parameters:
+      - name: pedidoId
+        in: path
+        required: true
+        schema: *id001
+  /pedidos/{pedidoId}/cancelar:
+    post:
+      tags:
+      - Pedidos
+      summary: Cancelar pedido
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoCancelamento'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '401':
+          description: Autenticação ausente ou inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Acesso negado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: Conflito com regras de negócio ou cadastro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      description: Apenas cliente proprietário do pedido.
+      parameters:
+      - name: pedidoId
+        in: path
+        required: true
+        schema: *id001
+  /relatorios/faturamento:
+    get:
+      tags:
+      - Relatórios
+      summary: Consultar faturamento
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Faturamento'
+        '401':
+          description: Autenticação ausente ou inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Acesso negado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      description: Apenas administrador. Considera pedidos confirmados.
+  /relatorios/por-categoria:
+    get:
+      tags:
+      - Relatórios
+      summary: Consultar faturamento por categoria
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Categoria'
+        '401':
+          description: Autenticação ausente ou inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Acesso negado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      description: Apenas administrador. Considera pedidos confirmados.
+  /relatorios/repasse:
+    get:
+      tags:
+      - Relatórios
+      summary: Consultar repasses
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RepasseRelatorio'
+        '401':
+          description: Autenticação ausente ou inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Acesso negado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      description: Administrador ou vendedor; vendedor consulta apenas seus próprios
+        repasses. Considera pedidos confirmados.
+  /relatorios/top-produtos:
+    get:
+      tags:
+      - Relatórios
+      summary: Consultar três produtos mais vendidos
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TopProduto'
+                maxItems: 3
+        '401':
+          description: Autenticação ausente ou inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Acesso negado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      description: Apenas administrador. Considera pedidos confirmados.
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
-
+      bearerFormat: JWT
   schemas:
+    Erro:
+      type: object
+      properties:
+        erros:
+          type: array
+          items:
+            type: string
+    Usuario:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        papel:
+          type: string
+          enum:
+          - cliente
+          - vendedor
+          - admin
+    Login:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        senha:
+          type: string
+          minLength: 1
+          format: password
+      required:
+      - email
+      - senha
+    RegistroCliente:
+      type: object
+      properties:
+        email: &id002
+          type: string
+          format: email
+        senha: &id003
+          type: string
+          minLength: 6
+          maxLength: 100
+          format: password
+        papel:
+          type: string
+          enum:
+          - cliente
+        nome:
+          type: string
+          minLength: 2
+          maxLength: 150
+        cpf:
+          type: string
+          description: 11 dígitos após normalização
+          example: '52998224725'
+        uf:
+          type: string
+          minLength: 2
+          maxLength: 2
+          example: CE
+      required:
+      - email
+      - senha
+      - papel
+      - nome
+      - cpf
+      - uf
+    RegistroVendedor:
+      type: object
+      properties:
+        email: *id002
+        senha: *id003
+        papel:
+          type: string
+          enum:
+          - vendedor
+        nome_loja:
+          type: string
+          minLength: 2
+          maxLength: 150
+        cnpj:
+          type: string
+          description: 14 dígitos após normalização
+      required:
+      - email
+      - senha
+      - papel
+      - nome_loja
+      - cnpj
+    RegistroResposta:
+      allOf:
+      - $ref: '#/components/schemas/Usuario'
+      - type: object
+        properties:
+          cliente:
+            type: object
+            properties:
+              id:
+                type: integer
+              usuario_id:
+                type: integer
+              nome:
+                type: string
+              uf:
+                type: string
+          vendedor:
+            type: object
+            properties:
+              id:
+                type: integer
+              usuario_id:
+                type: integer
+              nome_loja:
+                type: string
+              cnpj:
+                type: string
+    LoginResposta:
+      type: object
+      properties:
+        token:
+          type: string
+        usuario:
+          $ref: '#/components/schemas/Usuario'
+    CriarPedido:
+      type: object
+      properties:
+        itens:
+          type: array
+          items:
+            type: object
+            properties:
+              produtoId: *id001
+              quantidade: *id001
+            required:
+            - produtoId
+            - quantidade
+            additionalProperties: false
+          minItems: 1
+          description: Cada produto deve aparecer apenas uma vez.
+        cupons:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+          maxItems: 2
+          default: []
+      required:
+      - itens
+      additionalProperties: false
+    AplicarCupom:
+      type: object
+      properties:
+        codigo:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: PDA15
+      required:
+      - codigo
+      additionalProperties: false
     RepasseVendedor:
       type: object
       properties:
         vendedor:
           type: string
-          example: Loja Central
         vendedorCnpj:
           type: string
-          example: "12345678000199"
         bruto:
           type: number
-          example: 100.00
         comissao:
           type: number
-          example: 10.00
         repasse:
           type: number
-          example: 90.00
-
     PedidoFinanceiro:
       type: object
       properties:
         id:
           type: integer
-          example: 1
         status:
           type: string
           enum:
-            - aberto
-            - confirmado
-          example: aberto
+          - aberto
+          - confirmado
         subtotal:
           type: number
-          example: 200.00
         descontos:
           type: number
-          example: 20.00
         frete:
           type: number
-          example: 15.00
         tributos:
           type: number
-          example: 12.00
         total:
           type: number
-          example: 195.00
         comissao:
           type: number
-          example: 10.00
         repasses:
           type: array
           items:
             $ref: '#/components/schemas/RepasseVendedor'
-
     PedidoCancelamento:
       type: object
       properties:
         id:
           type: integer
-          example: 1
         status:
           type: string
-          example: cancelado
+          enum:
+          - cancelado
+    Faturamento:
+      type: object
+      properties:
+        faturamento_total:
+          type: number
+        quantidade_pedidos:
+          type: integer
+        ticket_medio:
+          type: number
+    Categoria:
+      type: object
+      properties:
+        categoria_id:
+          type: integer
+        categoria_nome:
+          type: string
+        faturamento_bruto:
+          type: number
+    RepasseRelatorio:
+      type: object
+      properties:
+        vendedor_id:
+          type: integer
+        nome_loja:
+          type: string
+        valor_bruto:
+          type: number
+        comissao_total:
+          type: number
+        valor_repasse:
+          type: number
+    TopProduto:
+      type: object
+      properties:
+        produto_id:
+          type: integer
+        produto_nome:
+          type: string
+        quantidade_vendida:
+          type: integer
